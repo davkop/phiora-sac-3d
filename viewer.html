@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PHIORA — viewer sac.glb</title>
+<style>
+  :root { color-scheme: dark; }
+  html,body { margin:0; height:100%; background:#e8e8ec; overflow:hidden; }
+  #c { width:100vw; height:100vh; display:block; touch-action:none; }
+  #hud {
+    position:fixed; left:12px; bottom:12px; font:12px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;
+    color:#cdbfc8; background:rgba(20,12,18,.55); padding:8px 10px; border-radius:10px;
+    backdrop-filter:blur(6px); pointer-events:none; max-width:72vw;
+  }
+  #hud b { color:#ff6aa6; }
+  #err { position:fixed; inset:0; display:none; place-items:center; color:#ff8aa8;
+    font:13px/1.5 monospace; padding:24px; text-align:center; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><b>PHIORA</b> · sac.glb — glissez pour tourner · molette/pinch pour zoomer</div>
+<div id="err"></div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const canvas = document.getElementById('c');
+const showErr = (m) => { const e=document.getElementById('err'); e.style.display='grid'; e.textContent='Erreur: '+m; };
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xe8e8ec);
+
+const camera = new THREE.PerspectiveCamera(32, innerWidth/innerHeight, 0.01, 100);
+
+// IBL studio (sans asset externe) — atténué pour ne pas laver le noir
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 1.15;   // dominante environnement = lumière douce et homogène
+
+// éclairage d'appoint TRÈS doux (pas de hotspot dur) — l'ABS satiné se lit partout
+const key = new THREE.DirectionalLight(0xffffff, 0.6); key.position.set(-0.5, 1.0, 0.6); scene.add(key);
+const fill = new THREE.DirectionalLight(0xcfe0ff, 0.3); fill.position.set(0.8, 0.1, 0.5); scene.add(fill);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.autoRotate = false;
+
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder); // requis: sac.glb est compressé meshopt
+
+loader.load('sac.glb?v=' + Date.now(), (gltf) => {
+  const model = gltf.scene;
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  model.position.sub(center);
+  scene.add(model);
+
+  // cadrage auto : distance pour faire tenir tout le sac avec marge
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const fov = camera.fov * Math.PI/180;
+  const dist = (maxDim/2) / Math.tan(fov/2) * 1.7;
+  // 3/4 avant-GAUCHE surélevée : montre les fermetures (cadenas + zip haut + zip poche)
+  camera.position.set(-dist*0.62, dist*0.34, -dist*0.72);
+  window.__view = { camera, controls, scene, model };
+  camera.near = dist/100; camera.far = dist*20; camera.updateProjectionMatrix();
+  controls.target.set(0,0,0);
+  controls.minDistance = dist*0.4; controls.maxDistance = dist*2.5;
+  controls.update();
+  document.getElementById('hud').innerHTML =
+    `<b>PHIORA</b> · sac.glb · ${(size.y*100).toFixed(0)}&nbsp;cm · glissez pour tourner`;
+}, undefined, (e) => showErr(e.message || e));
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

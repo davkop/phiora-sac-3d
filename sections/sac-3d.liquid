@@ -1,0 +1,70 @@
+{%- comment -%}
+  Section "Sac 3D" — affiche sac.glb via <model-viewer> (360° + AR).
+  Prérequis : charger le script model-viewer une fois dans theme.liquid (avant </head>) :
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+{%- endcomment -%}
+
+<div class="sac3d" style="background: {{ section.settings.bg }};">
+  {%- if section.settings.title != blank -%}
+    <h2 class="sac3d__title">{{ section.settings.title | escape }}</h2>
+  {%- endif -%}
+
+  <model-viewer
+    src="{{ section.settings.glb_url }}"
+    alt="{{ section.settings.alt | escape }}"
+    camera-controls
+    touch-action="pan-y"
+    interaction-prompt="none"
+    exposure="{{ section.settings.exposure }}"
+    shadow-intensity="1"
+    shadow-softness="1"
+    tone-mapping="neutral"
+    camera-orbit="{{ section.settings.orbit }}"
+    min-camera-orbit="auto 55deg auto"
+    max-camera-orbit="auto 100deg auto"
+    field-of-view="30deg"
+    {% if section.settings.autorotate %}auto-rotate auto-rotate-delay="0" rotation-per-second="18deg"{% endif %}
+    ar
+    ar-modes="webxr scene-viewer quick-look"
+    loading="lazy"
+    reveal="auto"
+    style="width: 100%; height: {{ section.settings.height }}px; background: {{ section.settings.bg }};"
+  >
+    <button slot="ar-button" class="sac3d__ar">Voir en réalité augmentée</button>
+    <div slot="progress-bar"></div>
+  </model-viewer>
+</div>
+
+<style>
+  .sac3d { width: 100%; }
+  .sac3d__title { text-align: center; margin: 0 0 1rem; }
+  .sac3d__ar {
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: #111; color: #fff; border: 0; border-radius: 999px;
+    padding: 10px 18px; font: 600 14px/1 system-ui, sans-serif; cursor: pointer;
+  }
+</style>
+
+{% schema %}
+{
+  "name": "Sac 3D",
+  "tag": "section",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Titre (optionnel)", "default": "" },
+    {
+      "type": "text",
+      "id": "glb_url",
+      "label": "URL du fichier .glb",
+      "info": "Shopify Files (recommandé) ou jsDelivr. Ne pas utiliser un fichier local.",
+      "default": "https://cdn.jsdelivr.net/gh/davkop/phiora-sac-3d@main/sac.glb"
+    },
+    { "type": "text", "id": "alt", "label": "Texte alternatif", "default": "Sac 3D" },
+    { "type": "color", "id": "bg", "label": "Couleur de fond", "default": "#e8e8ec" },
+    { "type": "range", "id": "height", "min": 300, "max": 900, "step": 20, "unit": "px", "label": "Hauteur", "default": 560 },
+    { "type": "range", "id": "exposure", "min": 0.5, "max": 1.5, "step": 0.05, "label": "Exposition (luminosité)", "default": 0.85 },
+    { "type": "text", "id": "orbit", "label": "Angle caméra (azimut élévation distance)", "default": "-38deg 74deg auto" },
+    { "type": "checkbox", "id": "autorotate", "label": "Rotation automatique", "default": false }
+  ],
+  "presets": [{ "name": "Sac 3D" }]
+}
+{% endschema %}
